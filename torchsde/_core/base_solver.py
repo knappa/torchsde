@@ -104,16 +104,22 @@ class BaseSDESolver(metaclass=better_abc.ABCMeta):
         """
         step_size = self.dt
 
-        prev_t = curr_t = ts[0]
+        # Convert time points to Python floats for all control-flow comparisons.
+        # Keeping them as 0-d CUDA tensors causes a full GPU sync on every condition check
+        # in the while loop and every 'min()' call. One tolist() here costs a single sync
+        # for the whole integration.
+        ts_float = ts.tolist()
+
+        prev_t = curr_t = ts_float[0]
         prev_y = curr_y = y0
         curr_extra = extra0
 
         ys = [y0]
         prev_error_ratio = None
 
-        for out_t in ts[1:]:
+        for out_t in ts_float[1:]:
             while curr_t < out_t:
-                next_t = min(curr_t + step_size, ts[-1])
+                next_t = min(curr_t + step_size, ts_float[-1])
                 if self.adaptive:
                     # Take 1 full step.
                     next_y_full, _ = self.step(curr_t, next_t, curr_y, curr_extra)
